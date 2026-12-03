@@ -3,6 +3,7 @@ build/
 dist/
 coverage/
 .local-pgdata/
+.netlify/
 .DS_Store
 *.log
 .env*
