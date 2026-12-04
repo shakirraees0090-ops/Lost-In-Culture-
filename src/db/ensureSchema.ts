@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { db } from './index.ts';
+import { db, pglite, pool } from './index.ts';
 
 const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS users (
@@ -288,6 +288,15 @@ let schemaReadyPromise: Promise<void> | null = null;
 export async function ensureSchema(): Promise<void> {
   if (schemaReadyPromise) return schemaReadyPromise;
   schemaReadyPromise = (async () => {
+    const batchSql = SCHEMA_STATEMENTS.join(';\n') + ';';
+    if (pglite) {
+      await pglite.exec(batchSql);
+      return;
+    }
+    if (pool) {
+      await pool.query(batchSql);
+      return;
+    }
     for (const stmt of SCHEMA_STATEMENTS) {
       await db.execute(sql.raw(stmt));
     }

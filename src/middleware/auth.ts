@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import type { Request, Response, NextFunction } from 'express';
 import { eq } from 'drizzle-orm';
-import { adminAuth } from '../lib/firebase-admin.ts';
+import { getAdminAuth } from '../lib/firebase-admin.ts';
 import { db } from '../db/index.ts';
 import { adminUsers, users } from '../db/schema.ts';
 
@@ -175,6 +175,7 @@ export const requireAdmin = (allowedRoles?: AdminRole[]) => {
 
     // 2. Fallback: verify Firebase ID Token (Google Sign-In)
     try {
+      const adminAuth = await getAdminAuth();
       const decoded = await adminAuth.verifyIdToken(token);
       const email = (decoded.email || '').toLowerCase();
       if (!email) {

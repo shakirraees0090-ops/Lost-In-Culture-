@@ -1,11 +1,12 @@
 [build]
-  command = "npm run build"
+  command = "npm run build && node ./node_modules/tsx/dist/cli.mjs scripts/prepare-netlify-db.mjs"
   publish = "dist"
   functions = "netlify/functions"
 
 [functions]
   node_bundler = "esbuild"
   external_node_modules = ["@electric-sql/pglite", "pg", "firebase-admin"]
+  included_files = ["netlify/functions/pglite-seed.tar.gz"]
 
 [[redirects]]
   from = "/api/*"

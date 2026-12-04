@@ -4,6 +4,7 @@ dist/
 coverage/
 .local-pgdata/
 .netlify/
+netlify/functions/pglite-seed.tar.gz
 .DS_Store
 *.log
 .env*

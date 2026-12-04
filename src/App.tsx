@@ -86,7 +86,7 @@ export default function App() {
     try {
       setLoadError('');
       const res = await fetch('/api/storefront');
-      if (!res.ok) throw new Error('Failed to load storefront');
+      if (!res.ok) throw new Error(`Failed to load storefront (HTTP ${res.status})`);
       const data = await res.json();
       setSettings(data.websiteSettings);
       setShipping(data.shippingSettings);
@@ -97,8 +97,14 @@ export default function App() {
       if (data.websiteSettings?.seoTitle) {
         document.title = data.websiteSettings.seoTitle;
       }
-    } catch {
-      setLoadError('Unable to reach storefront catalog. Please refresh.');
+    } catch (err) {
+      console.error('Storefront catalog fetch failed:', err);
+      const detail = err instanceof Error && err.message ? err.message : '';
+      setLoadError(
+        detail
+          ? `Unable to reach storefront catalog. Please refresh. (${detail})`
+          : 'Unable to reach storefront catalog. Please refresh.'
+      );
     } finally {
       setLoading(false);
     }

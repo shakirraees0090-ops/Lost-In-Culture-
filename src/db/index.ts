@@ -1,7 +1,7 @@
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
 import { PGlite } from '@electric-sql/pglite';
-import os from 'os';
+import fs from 'fs';
 import path from 'path';
 import { Pool } from 'pg';
 import * as schema from './schema.ts';
@@ -15,7 +15,9 @@ declare global {
 
 const connectionString =
   process.env.DATABASE_URL || process.env.NETLIFY_DATABASE_URL || '';
-const useExternalPostgres = Boolean(connectionString || process.env.SQL_HOST);
+const forcePgliteSnapshot = process.env.FORCE_PGLITE_SNAPSHOT === '1';
+const useExternalPostgres =
+  !forcePgliteSnapshot && Boolean(connectionString || process.env.SQL_HOST);
 
 export const createPool = () => {
   if (!useExternalPostgres) {
@@ -55,22 +57,50 @@ export const createPool = () => {
   return global._postgresPool;
 };
 
+function findSnapshotPath(): string | null {
+  const candidates = [
+    path.resolve(process.cwd(), 'netlify/functions/pglite-seed.tar.gz'),
+    path.resolve(process.cwd(), 'pglite-seed.tar.gz'),
+  ];
+  if (process.env.LAMBDA_TASK_ROOT) {
+    candidates.unshift(
+      path.resolve(
+        process.env.LAMBDA_TASK_ROOT,
+        'netlify/functions/pglite-seed.tar.gz'
+      )
+    );
+  }
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
 export const getPgliteClient = (): PGlite | null => {
   if (useExternalPostgres) return null;
   if (!global._pgliteClient) {
     const isServerless = Boolean(
       process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME
     );
-    const dataDir = isServerless
-      ? path.join(os.tmpdir(), 'lic-pgdata')
-      : path.resolve(process.cwd(), '.local-pgdata');
-    global._pgliteClient = new PGlite(dataDir);
+    if (isServerless) {
+      const snapshotPath = forcePgliteSnapshot ? null : findSnapshotPath();
+      if (snapshotPath) {
+        const buf = fs.readFileSync(snapshotPath);
+        global._pgliteClient = new PGlite({ loadDataDir: new Blob([buf]) });
+      } else {
+        global._pgliteClient = new PGlite();
+      }
+    } else {
+      global._pgliteClient = new PGlite(
+        path.resolve(process.cwd(), '.local-pgdata')
+      );
+    }
   }
   return global._pgliteClient;
 };
 
-const pool = createPool();
-const pglite = getPgliteClient();
+export const pool = createPool();
+export const pglite = getPgliteClient();
 
 export const db: PgDb = pool
   ? drizzlePg(pool, { schema })

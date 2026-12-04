@@ -34,7 +34,7 @@ import {
   signAdminToken,
   verifyPassword,
 } from '../middleware/auth.ts';
-import { adminAuth } from '../lib/firebase-admin.ts';
+import { getAdminAuth } from '../lib/firebase-admin.ts';
 import {
   computeDiscountPercent,
   getHydratedProducts,
@@ -241,6 +241,7 @@ adminRouter.post('/auth/google', async (req, res) => {
     if (!idToken) {
       return res.status(400).json({ error: 'Missing Firebase ID token.' });
     }
+    const adminAuth = await getAdminAuth();
     const decoded = await adminAuth.verifyIdToken(String(idToken));
     const email = (decoded.email || '').toLowerCase();
     if (!email) {
